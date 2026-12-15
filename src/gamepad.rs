@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Preset {
     GtaDrive,
@@ -21,6 +22,103 @@ pub enum MotionMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileSettings {
+    pub motion_mode: MotionMode,
+    pub steer_max_deg: f32,
+    pub steer_deadzone_deg: f32,
+    pub steer_curve: f32,
+    pub pitch_enabled: bool,
+    pub pitch_max_deg: f32,
+    pub invert_pitch: bool,
+    pub gyro_sensitivity: f32,
+    pub gyro_deadzone_dps: f32,
+    pub gyro_invert_y: bool,
+}
+
+impl ProfileSettings {
+    fn from_preset(preset: Preset) -> Self {
+        match preset {
+            Preset::GtaDrive => Self {
+                motion_mode: MotionMode::TiltSteering,
+                steer_max_deg: 45.0,
+                steer_deadzone_deg: 3.0,
+                steer_curve: 1.35,
+                pitch_enabled: false,
+                pitch_max_deg: 40.0,
+                invert_pitch: false,
+                gyro_sensitivity: 1.5,
+                gyro_deadzone_dps: 3.0,
+                gyro_invert_y: false,
+            },
+            Preset::GtaGyroAim => Self {
+                motion_mode: MotionMode::GyroAim,
+                steer_max_deg: 45.0,
+                steer_deadzone_deg: 3.0,
+                steer_curve: 1.2,
+                pitch_enabled: false,
+                pitch_max_deg: 40.0,
+                invert_pitch: false,
+                gyro_sensitivity: 1.8,
+                gyro_deadzone_dps: 2.5,
+                gyro_invert_y: false,
+            },
+            Preset::GtaFlight => Self {
+                motion_mode: MotionMode::FlightStick,
+                steer_max_deg: 40.0,
+                steer_deadzone_deg: 2.5,
+                steer_curve: 1.2,
+                pitch_enabled: true,
+                pitch_max_deg: 35.0,
+                invert_pitch: true,
+                gyro_sensitivity: 1.5,
+                gyro_deadzone_dps: 3.0,
+                gyro_invert_y: false,
+            },
+            Preset::Standard => Self {
+                motion_mode: MotionMode::Off,
+                steer_max_deg: 45.0,
+                steer_deadzone_deg: 3.0,
+                steer_curve: 1.2,
+                pitch_enabled: false,
+                pitch_max_deg: 40.0,
+                invert_pitch: false,
+                gyro_sensitivity: 1.5,
+                gyro_deadzone_dps: 3.0,
+                gyro_invert_y: false,
+            },
+        }
+    }
+
+    fn apply_to(&self, config: &mut MotionConfig) {
+        config.motion_mode = self.motion_mode;
+        config.steer_max_deg = self.steer_max_deg;
+        config.steer_deadzone_deg = self.steer_deadzone_deg;
+        config.steer_curve = self.steer_curve;
+        config.pitch_enabled = self.pitch_enabled;
+        config.pitch_max_deg = self.pitch_max_deg;
+        config.invert_pitch = self.invert_pitch;
+        config.gyro_sensitivity = self.gyro_sensitivity;
+        config.gyro_deadzone_dps = self.gyro_deadzone_dps;
+        config.gyro_invert_y = self.gyro_invert_y;
+    }
+
+    fn from_config(config: &MotionConfig) -> Self {
+        Self {
+            motion_mode: config.motion_mode,
+            steer_max_deg: config.steer_max_deg,
+            steer_deadzone_deg: config.steer_deadzone_deg,
+            steer_curve: config.steer_curve,
+            pitch_enabled: config.pitch_enabled,
+            pitch_max_deg: config.pitch_max_deg,
+            invert_pitch: config.invert_pitch,
+            gyro_sensitivity: config.gyro_sensitivity,
+            gyro_deadzone_dps: config.gyro_deadzone_dps,
+            gyro_invert_y: config.gyro_invert_y,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MotionConfig {
     pub preset: Preset,
     pub motion_mode: MotionMode,
@@ -34,78 +132,67 @@ pub struct MotionConfig {
     pub gyro_deadzone_dps: f32,
     pub gyro_invert_y: bool,
     pub rumble_enabled: bool,
+    #[serde(skip)]
+    pub(crate) profiles: BTreeMap<Preset, ProfileSettings>,
 }
 
 impl MotionConfig {
     pub fn from_preset(preset: Preset) -> Self {
-        match preset {
-            Preset::GtaDrive => Self {
-                preset,
-                motion_mode: MotionMode::TiltSteering,
-                steer_max_deg: 45.0,
-                steer_deadzone_deg: 3.0,
-                steer_curve: 1.35,
-                pitch_enabled: false,
-                pitch_max_deg: 40.0,
-                invert_pitch: false,
-                gyro_sensitivity: 1.5,
-                gyro_deadzone_dps: 3.0,
-                gyro_invert_y: false,
-                rumble_enabled: true,
-            },
-            Preset::GtaGyroAim => Self {
-                preset,
-                motion_mode: MotionMode::GyroAim,
-                steer_max_deg: 45.0,
-                steer_deadzone_deg: 3.0,
-                steer_curve: 1.2,
-                pitch_enabled: false,
-                pitch_max_deg: 40.0,
-                invert_pitch: false,
-                gyro_sensitivity: 1.8,
-                gyro_deadzone_dps: 2.5,
-                gyro_invert_y: false,
-                rumble_enabled: true,
-            },
-            Preset::GtaFlight => Self {
-                preset,
-                motion_mode: MotionMode::FlightStick,
-                steer_max_deg: 40.0,
-                steer_deadzone_deg: 2.5,
-                steer_curve: 1.2,
-                pitch_enabled: true,
-                pitch_max_deg: 35.0,
-                invert_pitch: true,
-                gyro_sensitivity: 1.5,
-                gyro_deadzone_dps: 3.0,
-                gyro_invert_y: false,
-                rumble_enabled: true,
-            },
-            Preset::Standard => Self {
-                preset,
-                motion_mode: MotionMode::Off,
-                steer_max_deg: 45.0,
-                steer_deadzone_deg: 3.0,
-                steer_curve: 1.2,
-                pitch_enabled: false,
-                pitch_max_deg: 40.0,
-                invert_pitch: false,
-                gyro_sensitivity: 1.5,
-                gyro_deadzone_dps: 3.0,
-                gyro_invert_y: false,
-                rumble_enabled: true,
-            },
+        let profiles = [
+            Preset::GtaDrive,
+            Preset::GtaGyroAim,
+            Preset::GtaFlight,
+            Preset::Standard,
+        ]
+        .into_iter()
+        .map(|preset| (preset, ProfileSettings::from_preset(preset)))
+        .collect();
+        let settings = ProfileSettings::from_preset(preset);
+        Self {
+            preset,
+            motion_mode: settings.motion_mode,
+            steer_max_deg: settings.steer_max_deg,
+            steer_deadzone_deg: settings.steer_deadzone_deg,
+            steer_curve: settings.steer_curve,
+            pitch_enabled: settings.pitch_enabled,
+            pitch_max_deg: settings.pitch_max_deg,
+            invert_pitch: settings.invert_pitch,
+            gyro_sensitivity: settings.gyro_sensitivity,
+            gyro_deadzone_dps: settings.gyro_deadzone_dps,
+            gyro_invert_y: settings.gyro_invert_y,
+            rumble_enabled: true,
+            profiles,
         }
     }
 
     pub fn select_preset(&mut self, preset: Preset) {
+        self.store_active_profile();
         self.preset = preset;
-        self.motion_mode = match preset {
-            Preset::GtaDrive => MotionMode::TiltSteering,
-            Preset::GtaGyroAim => MotionMode::GyroAim,
-            Preset::GtaFlight => MotionMode::FlightStick,
-            Preset::Standard => MotionMode::Off,
-        };
+        let settings = self
+            .profiles
+            .entry(preset)
+            .or_insert_with(|| ProfileSettings::from_preset(preset))
+            .clone();
+        settings.apply_to(self);
+    }
+
+    pub(crate) fn store_active_profile(&mut self) {
+        self.profiles
+            .insert(self.preset, ProfileSettings::from_config(self));
+    }
+
+    pub(crate) fn set_profiles(&mut self, profiles: BTreeMap<Preset, ProfileSettings>) {
+        self.profiles = Self::from_preset(self.preset).profiles;
+        self.profiles.extend(profiles);
+        self.store_active_profile();
+    }
+
+    pub(crate) fn restore_profiles(&mut self, profiles: BTreeMap<Preset, ProfileSettings>) {
+        self.profiles = Self::from_preset(self.preset).profiles;
+        self.profiles.extend(profiles);
+        if let Some(settings) = self.profiles.get(&self.preset).cloned() {
+            settings.apply_to(self);
+        }
     }
 }
 
@@ -497,11 +584,8 @@ impl VirtualGamepad {
                             } else {
                                 pitch_rate
                             };
-                            self.motion_ry = map_gyro_axis(
-                                raw_pr,
-                                cfg.gyro_deadzone_dps,
-                                cfg.gyro_sensitivity,
-                            );
+                            self.motion_ry =
+                                map_gyro_axis(raw_pr, cfg.gyro_deadzone_dps, cfg.gyro_sensitivity);
                         } else {
                             self.motion_rx = 0.0;
                             self.motion_ry = 0.0;
@@ -564,6 +648,13 @@ mod tests {
     }
 
     #[test]
+    fn runtime_config_keeps_its_flat_phone_payload() {
+        let config = MotionConfig::from_preset(Preset::GtaDrive);
+        let json = serde_json::to_value(config).unwrap();
+        assert!(json.get("profiles").is_none());
+    }
+
+    #[test]
     fn gamepad_handles_buttons_and_motion() {
         let cfg = Arc::new(Mutex::new(MotionConfig::from_preset(Preset::GtaDrive)));
         let (tx, _rx) = broadcast::channel(8);
@@ -598,7 +689,7 @@ mod tests {
     }
 
     #[test]
-    fn selecting_preset_preserves_custom_tuning_values() {
+    fn selecting_preset_restores_its_own_tuning_values() {
         let config = Arc::new(Mutex::new(MotionConfig::from_preset(Preset::GtaDrive)));
         {
             let mut cfg = config.lock().unwrap();
@@ -608,9 +699,6 @@ mod tests {
             cfg.pitch_enabled = false;
             cfg.pitch_max_deg = 29.0;
             cfg.invert_pitch = false;
-            cfg.gyro_sensitivity = 2.7;
-            cfg.gyro_deadzone_dps = 5.5;
-            cfg.gyro_invert_y = true;
             cfg.rumble_enabled = false;
         }
 
@@ -620,18 +708,59 @@ mod tests {
             preset: Preset::GtaFlight,
         });
 
+        {
+            let mut cfg = config.lock().unwrap();
+            assert_eq!(cfg.preset, Preset::GtaFlight);
+            assert_eq!(cfg.motion_mode, MotionMode::FlightStick);
+            assert_eq!(cfg.steer_max_deg, 40.0);
+            assert_eq!(cfg.pitch_max_deg, 35.0);
+            assert!(cfg.pitch_enabled);
+            assert!(!cfg.rumble_enabled);
+            cfg.steer_max_deg = 67.0;
+            cfg.pitch_max_deg = 31.0;
+        }
+
+        gamepad.handle(ClientMsg::SetPreset {
+            preset: Preset::GtaGyroAim,
+        });
+        {
+            let mut cfg = config.lock().unwrap();
+            assert_eq!(cfg.motion_mode, MotionMode::GyroAim);
+            assert_eq!(cfg.gyro_sensitivity, 1.8);
+            assert_eq!(cfg.gyro_deadzone_dps, 2.5);
+            cfg.gyro_sensitivity = 2.7;
+            cfg.gyro_deadzone_dps = 5.5;
+            cfg.gyro_invert_y = true;
+        }
+
+        gamepad.handle(ClientMsg::SetPreset {
+            preset: Preset::GtaDrive,
+        });
         let cfg = config.lock().unwrap();
-        assert_eq!(cfg.preset, Preset::GtaFlight);
-        assert_eq!(cfg.motion_mode, MotionMode::FlightStick);
+        assert_eq!(cfg.preset, Preset::GtaDrive);
         assert_eq!(cfg.steer_max_deg, 72.0);
         assert_eq!(cfg.steer_deadzone_deg, 4.5);
         assert_eq!(cfg.steer_curve, 1.8);
         assert!(!cfg.pitch_enabled);
         assert_eq!(cfg.pitch_max_deg, 29.0);
         assert!(!cfg.invert_pitch);
+        assert!(!cfg.rumble_enabled);
+        drop(cfg);
+
+        gamepad.handle(ClientMsg::SetPreset {
+            preset: Preset::GtaFlight,
+        });
+        let cfg = config.lock().unwrap();
+        assert_eq!(cfg.steer_max_deg, 67.0);
+        assert_eq!(cfg.pitch_max_deg, 31.0);
+        drop(cfg);
+
+        gamepad.handle(ClientMsg::SetPreset {
+            preset: Preset::GtaGyroAim,
+        });
+        let cfg = config.lock().unwrap();
         assert_eq!(cfg.gyro_sensitivity, 2.7);
         assert_eq!(cfg.gyro_deadzone_dps, 5.5);
         assert!(cfg.gyro_invert_y);
-        assert!(!cfg.rumble_enabled);
     }
 }
