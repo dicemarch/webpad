@@ -126,8 +126,22 @@ async fn handle_socket(mut socket: WebSocket, state: AppState) {
                 match incoming {
                     Some(Ok(Message::Text(text))) => {
                         if let Ok(parsed) = serde_json::from_str::<ClientMsg>(&text) {
+                            let preset_changed =
+                                matches!(&parsed, ClientMsg::SetPreset { .. });
                             if let Ok(mut gp) = state.gamepad.lock() {
                                 gp.handle(parsed);
+                            }
+                            if preset_changed {
+                                let save_result = match state.config.lock() {
+                                    Ok(config) => crate::config::save_motion_config(&config),
+                                    Err(_) => Err("Tuning config lock poisoned".to_string()),
+                                };
+                                if let Err(error) = save_result {
+                                    if let Ok(mut last) = state.last_event.lock() {
+                                        *last =
+                                            format!("Could not save tuning config: {error}");
+                                    }
+                                }
                             }
                         }
                     }

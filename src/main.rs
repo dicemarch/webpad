@@ -1,3 +1,4 @@
+mod config;
 mod gamepad;
 mod server;
 mod tls;
@@ -15,6 +16,7 @@ struct WebPadApp {
     config: Arc<Mutex<MotionConfig>>,
     port_input: String,
     error_msg: Option<String>,
+    config_warning: Option<String>,
     qr_texture: Option<egui::TextureHandle>,
     qr_url: String,
     copied_feedback: bool,
@@ -24,7 +26,23 @@ impl WebPadApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
-        let config = Arc::new(Mutex::new(MotionConfig::default()));
+        let (motion_config, config_warning) = match config::load_motion_config() {
+            Ok(Some(config)) => (config, None),
+            Ok(None) => {
+                let config = MotionConfig::default();
+                let warning = config::save_motion_config(&config)
+                    .err()
+                    .map(|error| format!("Could not create tuning config: {error}"));
+                (config, warning)
+            }
+            Err(error) => (
+                MotionConfig::default(),
+                Some(format!(
+                    "Could not load tuning config; using defaults: {error}"
+                )),
+            ),
+        };
+        let config = Arc::new(Mutex::new(motion_config));
 
         let mut app = Self {
             rt,
@@ -32,6 +50,7 @@ impl WebPadApp {
             config,
             port_input: "8765".to_string(),
             error_msg: None,
+            config_warning,
             qr_texture: None,
             qr_url: String::new(),
             copied_feedback: false,
@@ -194,6 +213,10 @@ impl eframe::App for WebPadApp {
             if let Some(err) = &self.error_msg {
                 ui.add_space(4.0);
                 ui.colored_label(egui::Color32::from_rgb(248, 81, 73), err);
+            }
+            if let Some(warning) = &self.config_warning {
+                ui.add_space(4.0);
+                ui.colored_label(egui::Color32::from_rgb(210, 153, 34), warning);
             }
 
             ui.separator();
@@ -359,6 +382,16 @@ impl eframe::App for WebPadApp {
                     }
 
                     if config_changed {
+                        self.config_warning = match self.config.lock() {
+                            Ok(config) => config::save_motion_config(&config)
+                                .err()
+                                .map(|error| {
+                                    format!("Could not save tuning config: {error}")
+                                }),
+                            Err(_) => {
+                                Some("Could not save tuning config: config lock poisoned".to_string())
+                            }
+                        };
                         if let Some(srv) = &self.server {
                             srv.push_config();
                         }

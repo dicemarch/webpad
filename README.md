@@ -10,6 +10,7 @@ Universal phone-to-Windows virtual Xbox 360 gamepad & configurable motion-contro
   - **GTA V: Flight:** Roll + pitch tilt mapped to the left stick for planes and helicopters.
   - **Standard Gamepad:** Dual virtual analog sticks, D-Pad, ABXY, bumpers, and triggers.
 - **Live Tuning:** Adjust max steering angle, deadzone, response curve, gyro sensitivity, and rumble forwarding in real time from the Windows desktop app.
+- **Persistent Tuning:** Desktop tuning changes and phone-selected presets are saved to `config/tuning.json` under WebPad's working directory and restored on startup.
 - **HTTPS + QR Code:** Auto-generates a local CA and TLS certificate so iOS Safari and Android Chrome allow `DeviceOrientation` / `DeviceMotion` sensors.
 
 ## Windows Setup
