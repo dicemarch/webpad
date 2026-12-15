@@ -1,0 +1,22 @@
+name: Build Windows Binary
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run tests
+        run: cargo test
+      - name: Build release exe
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webpad-windows
+          path: target/release/webpad.exe

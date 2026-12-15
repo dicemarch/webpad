@@ -1,0 +1,9 @@
+{
+  "name": "WebPad Motion Gamepad",
+  "short_name": "WebPad",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117"
+}
