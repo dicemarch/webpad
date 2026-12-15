@@ -276,7 +276,7 @@ impl eframe::App for WebPadApp {
                                     .selectable_label(cfg.preset == preset, label)
                                     .clicked()
                                 {
-                                    *cfg = MotionConfig::from_preset(preset);
+                                    cfg.select_preset(preset);
                                     config_changed = true;
                                 }
                             }

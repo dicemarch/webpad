@@ -97,6 +97,16 @@ impl MotionConfig {
             },
         }
     }
+
+    pub fn select_preset(&mut self, preset: Preset) {
+        self.preset = preset;
+        self.motion_mode = match preset {
+            Preset::GtaDrive => MotionMode::TiltSteering,
+            Preset::GtaGyroAim => MotionMode::GyroAim,
+            Preset::GtaFlight => MotionMode::FlightStick,
+            Preset::Standard => MotionMode::Off,
+        };
+    }
 }
 
 impl Default for MotionConfig {
@@ -500,15 +510,20 @@ impl VirtualGamepad {
                 }
             }
             ClientMsg::SetPreset { preset } => {
-                let new_cfg = MotionConfig::from_preset(preset);
-                if let Ok(mut cfg) = self.config.lock() {
-                    *cfg = new_cfg.clone();
-                }
+                let new_cfg = match self.config.lock() {
+                    Ok(mut cfg) => {
+                        cfg.select_preset(preset);
+                        cfg.clone()
+                    }
+                    Err(_) => MotionConfig::from_preset(preset),
+                };
                 self.motion_lx = 0.0;
                 self.motion_ly = 0.0;
                 self.motion_rx = 0.0;
                 self.motion_ry = 0.0;
-                let _ = self.broadcast_tx.send(ServerMsg::Config { config: new_cfg });
+                let _ = self
+                    .broadcast_tx
+                    .send(ServerMsg::Config { config: new_cfg });
             }
             ClientMsg::Reset => {
                 self.reset_all();
@@ -580,5 +595,43 @@ mod tests {
         assert_eq!(snap2.buttons, 0);
         assert_eq!(snap2.rt, 0.0);
         assert_eq!(snap2.lx, 0.0);
+    }
+
+    #[test]
+    fn selecting_preset_preserves_custom_tuning_values() {
+        let config = Arc::new(Mutex::new(MotionConfig::from_preset(Preset::GtaDrive)));
+        {
+            let mut cfg = config.lock().unwrap();
+            cfg.steer_max_deg = 72.0;
+            cfg.steer_deadzone_deg = 4.5;
+            cfg.steer_curve = 1.8;
+            cfg.pitch_enabled = false;
+            cfg.pitch_max_deg = 29.0;
+            cfg.invert_pitch = false;
+            cfg.gyro_sensitivity = 2.7;
+            cfg.gyro_deadzone_dps = 5.5;
+            cfg.gyro_invert_y = true;
+            cfg.rumble_enabled = false;
+        }
+
+        let (tx, _rx) = broadcast::channel(8);
+        let mut gamepad = VirtualGamepad::new(true, Arc::clone(&config), tx).unwrap();
+        gamepad.handle(ClientMsg::SetPreset {
+            preset: Preset::GtaFlight,
+        });
+
+        let cfg = config.lock().unwrap();
+        assert_eq!(cfg.preset, Preset::GtaFlight);
+        assert_eq!(cfg.motion_mode, MotionMode::FlightStick);
+        assert_eq!(cfg.steer_max_deg, 72.0);
+        assert_eq!(cfg.steer_deadzone_deg, 4.5);
+        assert_eq!(cfg.steer_curve, 1.8);
+        assert!(!cfg.pitch_enabled);
+        assert_eq!(cfg.pitch_max_deg, 29.0);
+        assert!(!cfg.invert_pitch);
+        assert_eq!(cfg.gyro_sensitivity, 2.7);
+        assert_eq!(cfg.gyro_deadzone_dps, 5.5);
+        assert!(cfg.gyro_invert_y);
+        assert!(!cfg.rumble_enabled);
     }
 }
