@@ -148,6 +148,7 @@
       justify-content: space-between;
       gap: 8px;
       min-height: 0;
+      min-width: 0;
     }
     .center-col {
       display: flex;
@@ -288,6 +289,42 @@
     }
 
     .hidden { display: none !important; }
+
+    @media (max-width: 700px) {
+      .standard-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-areas:
+          "left right"
+          "center center";
+        gap: 4px;
+      }
+      .standard-left { grid-area: left; }
+      .standard-right { grid-area: right; }
+      .standard-center {
+        grid-area: center;
+        flex-direction: row;
+        justify-content: center;
+        padding: 0;
+      }
+      .standard-controls {
+        flex: 1;
+        justify-content: space-around;
+        min-height: 0;
+      }
+      .standard-left .standard-controls,
+      .standard-right .standard-controls {
+        flex-direction: column;
+      }
+      .standard-layout .stick-zone {
+        width: clamp(88px, 23vw, 120px);
+        height: clamp(88px, 23vw, 120px);
+      }
+      .standard-layout .stick-knob {
+        width: clamp(38px, 11vw, 52px);
+        height: clamp(38px, 11vw, 52px);
+      }
+    }
   </style>
 </head>
 <body>
@@ -392,13 +429,13 @@
     </div>
 
     <!-- Standard Xbox 360 Layout -->
-    <div class="pad-grid hidden" id="layout-standard">
-      <div class="side">
+    <div class="pad-grid standard-layout hidden" id="layout-standard">
+      <div class="side standard-left">
         <div class="row">
           <button class="pad-btn" data-trig="lt" style="flex:1">LT</button>
           <button class="pad-btn" data-btn="LB" style="flex:1">LB</button>
         </div>
-        <div class="row" style="flex:1; justify-content:space-around;">
+        <div class="row standard-controls">
           <div class="dpad-grid">
             <div></div><button class="pad-btn" data-btn="DPAD_UP">▲</button><div></div>
             <button class="pad-btn" data-btn="DPAD_LEFT">◀</button><div></div><button class="pad-btn" data-btn="DPAD_RIGHT">▶</button>
@@ -410,7 +447,7 @@
         </div>
       </div>
 
-      <div class="center-col">
+      <div class="center-col standard-center">
         <button class="pad-btn" data-btn="BACK">BACK</button>
         <button class="pad-btn" data-btn="START">START</button>
         <div class="row">
@@ -419,12 +456,12 @@
         </div>
       </div>
 
-      <div class="side">
+      <div class="side standard-right">
         <div class="row">
           <button class="pad-btn" data-btn="RB" style="flex:1">RB</button>
           <button class="pad-btn" data-trig="rt" style="flex:1">RT</button>
         </div>
-        <div class="row" style="flex:1; justify-content:space-around;">
+        <div class="row standard-controls">
           <div class="stick-zone" id="std-right-stick">
             <div class="stick-knob"></div>
           </div>
