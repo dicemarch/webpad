@@ -164,6 +164,16 @@
       align-items: center;
       justify-content: center;
     }
+    .button-pair {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      gap: 8px;
+    }
+    .button-pair .pad-btn {
+      flex: 1;
+      min-width: 0;
+    }
     .pad-btn {
       background: var(--panel);
       border: 2px solid var(--border);
@@ -380,7 +390,10 @@
           <button class="pad-btn btn-y" data-btn="Y">Y <small>Enter/Exit</small></button>
           <button class="pad-btn btn-x" data-btn="X">X <small>Weapon</small></button>
           <button class="pad-btn btn-b" data-btn="B">B <small>Cinematic</small></button>
-          <button class="pad-btn" data-btn="RB">RB <small>Handbrake</small></button>
+          <div class="button-pair">
+            <button class="pad-btn" data-btn="RB">RB <small>Handbrake</small></button>
+            <button class="pad-btn" data-btn="SPECIAL">CAPS LOCK <small>Special Ability</small></button>
+          </div>
         </div>
         <button class="pad-btn pedal gas" data-trig="rt">GAS <small>RT</small></button>
         <div class="row">

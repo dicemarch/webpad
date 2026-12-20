@@ -429,6 +429,7 @@ pub struct VirtualGamepad {
     touch_ly: f32,
     touch_rx: f32,
     touch_ry: f32,
+    special_ability: bool,
     motion_lx: f32,
     motion_ly: f32,
     motion_rx: f32,
@@ -463,6 +464,7 @@ impl VirtualGamepad {
             touch_ly: 0.0,
             touch_rx: 0.0,
             touch_ry: 0.0,
+            special_ability: false,
             motion_lx: 0.0,
             motion_ly: 0.0,
             motion_rx: 0.0,
@@ -474,7 +476,12 @@ impl VirtualGamepad {
 
     pub fn snapshot(&self) -> ControllerSnapshot {
         ControllerSnapshot {
-            buttons: self.buttons,
+            buttons: self.buttons
+                | if self.special_ability {
+                    buttons::L3 | buttons::R3
+                } else {
+                    0
+                },
             lt: self.lt,
             rt: self.rt,
             lx: (self.touch_lx + self.motion_lx).clamp(-1.0, 1.0),
@@ -495,6 +502,7 @@ impl VirtualGamepad {
         self.touch_ly = 0.0;
         self.touch_rx = 0.0;
         self.touch_ry = 0.0;
+        self.special_ability = false;
         self.motion_lx = 0.0;
         self.motion_ly = 0.0;
         self.motion_rx = 0.0;
@@ -505,7 +513,9 @@ impl VirtualGamepad {
     pub fn handle(&mut self, msg: ClientMsg) {
         match msg {
             ClientMsg::Button { b, p } => {
-                if let Some(mask) = buttons::from_name(&b) {
+                if matches!(b.to_ascii_uppercase().as_str(), "SPECIAL" | "CAPS_LOCK") {
+                    self.special_ability = p;
+                } else if let Some(mask) = buttons::from_name(&b) {
                     if p {
                         self.buttons |= mask;
                     } else {
@@ -686,6 +696,37 @@ mod tests {
         assert_eq!(snap2.buttons, 0);
         assert_eq!(snap2.rt, 0.0);
         assert_eq!(snap2.lx, 0.0);
+    }
+
+    #[test]
+    fn special_ability_holds_both_stick_buttons_without_clearing_manual_l3() {
+        let cfg = Arc::new(Mutex::new(MotionConfig::from_preset(Preset::GtaDrive)));
+        let (tx, _rx) = broadcast::channel(8);
+        let mut gp = VirtualGamepad::new(true, cfg, tx).unwrap();
+
+        gp.handle(ClientMsg::Button {
+            b: "L3".into(),
+            p: true,
+        });
+        gp.handle(ClientMsg::Button {
+            b: "SPECIAL".into(),
+            p: true,
+        });
+
+        let pressed = gp.snapshot();
+        assert_eq!(
+            pressed.buttons & (buttons::L3 | buttons::R3),
+            buttons::L3 | buttons::R3
+        );
+
+        gp.handle(ClientMsg::Button {
+            b: "CAPS_LOCK".into(),
+            p: false,
+        });
+
+        let released = gp.snapshot();
+        assert_eq!(released.buttons & buttons::L3, buttons::L3);
+        assert_eq!(released.buttons & buttons::R3, 0);
     }
 
     #[test]

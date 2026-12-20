@@ -5,7 +5,7 @@ Universal phone-to-Windows virtual Xbox 360 gamepad & configurable motion-contro
 ## Features
 - **Virtual Xbox 360 Controller (ViGEmBus):** Works natively with GTA V Enhanced and any Windows game supporting XInput.
 - **Configurable Motion Modes:**
-  - **GTA V: Drive (Tilt Steering):** Hold your phone like a steering wheel in landscape, with dedicated Gas (`RT`), Brake/Reverse (`LT`), Handbrake (`RB`/`A`), Drive-By (`LB`), Horn (`L3`), and Camera (`VIEW`/`R3`).
+  - **GTA V: Drive (Tilt Steering):** Hold your phone like a steering wheel in landscape, with dedicated Gas (`RT`), Brake/Reverse (`LT`), Handbrake (`RB`/`A`), Special Ability (`CAPS LOCK`, `L3` + `R3`), Drive-By (`LB`), Horn (`L3`), and Camera (`VIEW`/`R3`).
   - **GTA V: Gyro Aim:** Use your phone's gyroscope to aim (`Right Stick`) with Hold-to-Aim or Always-On, virtual left stick, Aim (`LT`), Shoot (`RT`), and Reload (`B`).
   - **GTA V: Flight:** Roll + pitch tilt mapped to the left stick for planes and helicopters.
   - **Standard Gamepad:** Dual virtual analog sticks, D-Pad, ABXY, bumpers, and triggers.
